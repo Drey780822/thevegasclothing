@@ -5,6 +5,7 @@
   "type": "module",
   "description": "A mobile-first editorial commerce experience for THEVEGASCLOTHING.",
   "scripts": {
+    "build": "npm run lint",
     "start": "node server.js",
     "test": "node --test",
     "lint": "node --check src/app.js && node --check src/backend.js && node --check src/data.js && node --check src/store.js && node --check server.js && node --check server-core.js"

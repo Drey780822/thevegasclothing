@@ -17,7 +17,12 @@ const icon = (name) => ({
 
 const escapeHtml = (value = '') => String(value).replace(/[&<>'"]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[character]);
 const route = () => location.pathname.replace(/\/+$/, '') || '/';
-const navigate = (path) => { history.pushState({}, '', path); render(); window.scrollTo({ top: 0, behavior: 'instant' }); };
+const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const navigate = (path) => {
+  const update = () => { history.pushState({}, '', path); render(); window.scrollTo({ top: 0, behavior: 'instant' }); };
+  if (document.startViewTransition && !prefersReducedMotion()) document.startViewTransition(update);
+  else update();
+};
 const productOf = (id) => getState().products.find((product) => product.id === id);
 const cartLines = () => getState().cart.map((line) => ({ ...line, product: productOf(line.productId) })).filter((line) => line.product);
 const cartTotals = () => cartLines().reduce((totals, line) => ({ total: totals.total + line.product.price * line.quantity, deposit: totals.deposit + depositFor(line.product) * line.quantity }), { total: 0, deposit: 0 });
@@ -69,14 +74,34 @@ function productCard(product, index = 0) {
   return `<article class="product-card reveal" style="--delay:${index * 45}ms"><a href="/products/${product.slug}" data-link class="product-image ${product.category}">${imageFor(product.image, product.name, product.category)}${product.stock < 1 ? '<em>Sold out</em>' : ''}</a><div class="product-meta"><div><small>${category.name}</small><a href="/products/${product.slug}" data-link><h3>${escapeHtml(product.name)}</h3></a></div><strong>${money(product.price)}</strong></div></article>`;
 }
 
+function runway(products) {
+  const looks = products.slice(0, 3);
+  if (looks.length < 3) return '';
+  return `<section class="runway-section" data-reveal>
+    <div class="runway-heading"><div><p class="eyebrow">THEVEGAS / MOTION STUDY 01</p><h2>Step into the<br><i>afterimage.</i></h2></div><p>Move through the edit in three dimensions. Drag the space, choose a look, make it yours.</p></div>
+    <div class="runway-shell">
+      <div class="runway-stage" data-runway data-look="0" tabindex="0" role="region" aria-label="Interactive three dimensional fashion runway">
+        <div class="runway-atmosphere" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="runway-floor" aria-hidden="true"></div>
+        <div class="runway-track" aria-hidden="true"><span>THEVEGAS</span><span>THEVEGAS</span><span>THEVEGAS</span></div>
+        ${looks.map((product, index) => `<a class="runway-look look-${index}" href="/products/${product.slug}" data-link aria-label="View ${escapeHtml(product.name)}"><span class="runway-image">${imageFor(product.image, product.name, product.category)}</span><span class="runway-label"><b>0${index + 1}</b><em>${escapeHtml(product.name)}</em><small>${money(product.price)}</small></span></a>`).join('')}
+        <div class="runway-hud"><span class="live-dot">LIVE RUNWAY</span><span>DRAG / SWIPE TO ORBIT</span></div>
+        <div class="runway-controls"><button type="button" data-action="runway-prev" aria-label="Previous runway look">←</button><span><b data-runway-count>01</b> / 03</span><button type="button" data-action="runway-next" aria-label="Next runway look">→</button></div>
+      </div>
+    </div>
+  </section>`;
+}
+
 function home() {
   const products = getState().products.filter((product) => product.published);
   return `<main id="main">
-    <section class="hero"><div class="hero-art">${imageFor(assets.hero, 'Campaign image', 'hero-placeholder')}</div><div class="hero-content"><p class="eyebrow">INDEPENDENT SOUTH AFRICAN FASHION</p><h1>WE DON'T FOLLOW<br><i>TRENDS.</i> WE CREATE<br>OUR OWN.</h1><p>Created for the uncompromising individual. Designed in Johannesburg.</p><div class="hero-actions">${link('DISCOVER COLLECTIONS', '/collections/avant-garde', 'button')}${link('SHOP THE EDIT', '/shop', 'button button-ghost')}</div></div><span class="scroll-cue">SCROLL TO EXPLORE <i></i></span></section>
-    <section class="manifesto section-light"><p class="eyebrow">THEVEGASCLOTHING / EST. JOHANNESBURG</p><h2>Fashion is a language.<br><i>Make it yours.</i></h2><p>We build pieces around identity, not the moment. Every silhouette begins with an insistence on individuality, made with craft and intention.</p>${link('OUR STORY', '/about', 'text-link ink')}</section>
-    <section class="collections-section"><div class="section-intro"><p class="eyebrow">THE THREE EXPRESSIONS</p><h2>Choose your<br><i>point of view.</i></h2></div><div class="collections-grid">${categories.map((category) => `<article class="collection-card ${category.id}"><div class="collection-art">${imageFor(assets.collections[category.id], category.name, category.id)}</div><div class="collection-content"><span>${category.number}</span><h3>${category.name}</h3><p>${category.line}</p>${link(`EXPLORE ${category.name.toUpperCase()}`, `/collections/${category.id}`, 'text-link')}</div></article>`).join('')}</div></section>
-    <section class="latest"><div class="section-head"><div><p class="eyebrow">LATEST ARRIVALS</p><h2>New <i>expressions.</i></h2></div>${link('VIEW ALL', '/shop', 'text-link')}</div><div class="product-grid">${products.slice(0, 4).map(productCard).join('')}</div></section>
-    <section class="feature-split"><div class="feature-art">${imageFor(assets.feature, 'Featured THEVEGASCLOTHING design', 'feature-placeholder')}</div><div class="feature-copy"><p class="eyebrow">MADE WITH INTENTION</p><h2>Not mass.<br><i>Meaningful.</i></h2><p>Small runs. Carefully sourced materials. A process that gives every design its own room to speak.</p>${link('SHOP FEATURED PIECES', '/shop?featured=true', 'button button-light')}</div></section>
+    <section class="hero"><div class="hero-art" data-parallax>${imageFor(assets.hero, 'Campaign image', 'hero-placeholder')}</div><div class="hero-content"><p class="eyebrow">INDEPENDENT SOUTH AFRICAN FASHION</p><h1 data-kinetic>WE DON'T FOLLOW<br><i>TRENDS.</i> WE CREATE<br>OUR OWN.</h1><p>Created for the uncompromising individual. Designed in Johannesburg.</p><div class="hero-actions">${link('DISCOVER COLLECTIONS', '/collections/avant-garde', 'button')}${link('SHOP THE EDIT', '/shop', 'button button-ghost')}</div></div><span class="scroll-cue">SCROLL TO EXPLORE <i></i></span></section>
+    <div class="motion-marquee" aria-hidden="true"><div><span>UNFOLD YOURSELF</span><i>✦</i><span>DESIGNED IN JOHANNESBURG</span><i>✦</i><span>UNFOLD YOURSELF</span><i>✦</i><span>DESIGNED IN JOHANNESBURG</span><i>✦</i></div></div>
+    <section class="manifesto section-light" data-reveal><p class="eyebrow">THEVEGASCLOTHING / EST. JOHANNESBURG</p><h2>Fashion is a language.<br><i>Make it yours.</i></h2><p>We build pieces around identity, not the moment. Every silhouette begins with an insistence on individuality, made with craft and intention.</p>${link('OUR STORY', '/about', 'text-link ink')}</section>
+    ${runway(products)}
+    <section class="collections-section" data-reveal><div class="section-intro"><p class="eyebrow">THE THREE EXPRESSIONS</p><h2>Choose your<br><i>point of view.</i></h2></div><div class="collections-grid">${categories.map((category) => `<article class="collection-card ${category.id}"><div class="collection-art">${imageFor(assets.collections[category.id], category.name, category.id)}</div><div class="collection-content"><span>${category.number}</span><h3>${category.name}</h3><p>${category.line}</p>${link(`EXPLORE ${category.name.toUpperCase()}`, `/collections/${category.id}`, 'text-link')}</div></article>`).join('')}</div></section>
+    <section class="latest" data-reveal><div class="section-head"><div><p class="eyebrow">LATEST ARRIVALS</p><h2>New <i>expressions.</i></h2></div>${link('VIEW ALL', '/shop', 'text-link')}</div><div class="product-grid">${products.slice(0, 4).map(productCard).join('')}</div></section>
+    <section class="feature-split" data-reveal><div class="feature-art">${imageFor(assets.feature, 'Featured THEVEGASCLOTHING design', 'feature-placeholder')}</div><div class="feature-copy"><p class="eyebrow">MADE WITH INTENTION</p><h2>Not mass.<br><i>Meaningful.</i></h2><p>Small runs. Carefully sourced materials. A process that gives every design its own room to speak.</p>${link('SHOP FEATURED PIECES', '/shop?featured=true', 'button button-light')}</div></section>
     <section class="custom-banner"><p class="eyebrow">BESPOKE / MADE FOR YOU</p><h2>YOUR VISION.<br><i>OUR CRAFT.</i></h2><p>Bring us a reference, an idea or a feeling. We’ll turn it into a piece made around you.</p>${link('REQUEST A CUSTOM DESIGN', '/custom-design', 'button')}</section>
     <section class="social"><div class="section-head"><div><p class="eyebrow">FOLLOW THE PROCESS</p><h2>In the <i>making.</i></h2></div><a class="text-link" href="https://www.instagram.com/thevegasclothing.official/" target="_blank" rel="noreferrer">@THEVEGASCLOTHING.OFFICIAL</a></div><div class="social-grid">${[1, 2, 3, 4].map((number) => imageFor(assets.social[number - 1], `Brand social image ${number}`, `social-placeholder tone-${number}`)).join('')}</div></section>
   </main>`;
@@ -148,14 +173,92 @@ function page() {
 }
 function notFound() { return `<main id="main"><section class="empty-state"><p class="eyebrow">404</p><h1>That page is<br><i>out of the frame.</i></h1>${link('RETURN HOME', '/', 'button')}</section></main>`; }
 
-function render() { document.title = `${route() === '/' ? 'THEVEGASCLOTHING — Made Different' : 'THEVEGASCLOTHING'} `; $app.innerHTML = `${header()}${page()}${footer()}${drawer()}${mobileMenu()}`; syncCheckoutDelivery(); }
+let stopMotion = () => {};
+function render() {
+  stopMotion();
+  document.title = `${route() === '/' ? 'THEVEGASCLOTHING — Made Different' : 'THEVEGASCLOTHING'} `;
+  $app.innerHTML = `${header()}${page()}${footer()}${drawer()}${mobileMenu()}`;
+  syncCheckoutDelivery();
+  stopMotion = setupMotion();
+}
 function toggle(id) { const element = document.querySelector(id); const active = element.classList.toggle('open'); element.setAttribute('aria-hidden', String(!active)); if (id === '#cart-drawer') document.querySelector('#scrim').classList.toggle('open', active); document.body.classList.toggle('locked', active); }
 function notify(message) { const element = document.createElement('div'); element.className = 'toast'; element.textContent = message; document.body.append(element); setTimeout(() => element.remove(), 2600); }
+
+function shiftRunway(stage, direction) {
+  if (!stage) return;
+  const next = (Number(stage.dataset.look || 0) + direction + 3) % 3;
+  stage.dataset.look = String(next);
+  const count = stage.querySelector('[data-runway-count]');
+  if (count) count.textContent = `0${next + 1}`;
+}
+
+function setupMotion() {
+  if (prefersReducedMotion()) return () => {};
+  const cleanups = [];
+  document.body.classList.add('motion-ready');
+  const revealTargets = document.querySelectorAll('[data-reveal], .product-card.reveal');
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver((entries) => entries.forEach((entry) => {
+      if (entry.isIntersecting) { entry.target.classList.add('in-view'); observer.unobserve(entry.target); }
+    }), { threshold: 0.12, rootMargin: '0px 0px -30px' });
+    revealTargets.forEach((target) => observer.observe(target));
+    cleanups.push(() => observer.disconnect());
+  } else revealTargets.forEach((target) => target.classList.add('in-view'));
+
+  const parallax = document.querySelectorAll('[data-parallax]');
+  if (parallax.length) {
+    let frame;
+    const updateParallax = () => {
+      frame = undefined;
+      parallax.forEach((element) => {
+        const distance = element.getBoundingClientRect().top;
+        element.style.setProperty('--parallax-y', `${Math.max(-52, Math.min(42, distance * -0.08))}px`);
+      });
+    };
+    const onScroll = () => { if (!frame) frame = requestAnimationFrame(updateParallax); };
+    updateParallax(); window.addEventListener('scroll', onScroll, { passive: true });
+    cleanups.push(() => { window.removeEventListener('scroll', onScroll); if (frame) cancelAnimationFrame(frame); });
+  }
+
+  document.querySelectorAll('[data-runway]').forEach((stage) => {
+    let startX = 0; let startY = 0; let moved = false; let pointerDown = false;
+    const setTilt = (event) => {
+      const rect = stage.getBoundingClientRect();
+      const x = (event.clientX - rect.left) / rect.width - 0.5;
+      const y = (event.clientY - rect.top) / rect.height - 0.5;
+      stage.style.setProperty('--orbit-x', `${x * 9}deg`);
+      stage.style.setProperty('--orbit-y', `${y * -6}deg`);
+    };
+    const resetTilt = () => { stage.style.setProperty('--orbit-x', '0deg'); stage.style.setProperty('--orbit-y', '0deg'); };
+    const down = (event) => { pointerDown = true; startX = event.clientX; startY = event.clientY; moved = false; stage.setPointerCapture?.(event.pointerId); };
+    const move = (event) => { if (pointerDown && (Math.abs(event.clientX - startX) > 12 || Math.abs(event.clientY - startY) > 12)) moved = true; setTilt(event); };
+    const up = (event) => { if (pointerDown && moved && Math.abs(event.clientX - startX) > 42) shiftRunway(stage, event.clientX < startX ? 1 : -1); pointerDown = false; resetTilt(); };
+    const keydown = (event) => { if (event.key === 'ArrowRight') shiftRunway(stage, 1); if (event.key === 'ArrowLeft') shiftRunway(stage, -1); };
+    stage.addEventListener('pointerleave', resetTilt);
+    stage.addEventListener('pointerdown', down); stage.addEventListener('pointermove', move); stage.addEventListener('pointerup', up);
+    stage.addEventListener('keydown', keydown);
+    cleanups.push(() => { stage.removeEventListener('pointerleave', resetTilt); stage.removeEventListener('pointerdown', down); stage.removeEventListener('pointermove', move); stage.removeEventListener('pointerup', up); stage.removeEventListener('keydown', keydown); });
+  });
+  return () => cleanups.forEach((cleanup) => cleanup());
+}
+
+document.addEventListener('pointerdown', (event) => {
+  if (prefersReducedMotion()) return;
+  const surface = event.target.closest('button, .button');
+  if (!surface || surface.disabled) return;
+  const rect = surface.getBoundingClientRect(); const ripple = document.createElement('span');
+  ripple.className = 'surface-ripple';
+  ripple.style.width = ripple.style.height = `${Math.max(rect.width, rect.height) * 1.8}px`;
+  ripple.style.left = `${event.clientX - rect.left}px`; ripple.style.top = `${event.clientY - rect.top}px`;
+  surface.append(ripple); ripple.addEventListener('animationend', () => ripple.remove(), { once: true });
+});
 
 document.addEventListener('click', (event) => {
   const linkElement = event.target.closest('[data-link]'); if (linkElement && linkElement.origin === location.origin) { event.preventDefault(); navigate(linkElement.getAttribute('href')); return; }
   const actionElement = event.target.closest('[data-action]'); if (!actionElement) return; const action = actionElement.dataset.action; const id = actionElement.dataset.id;
   if (action === 'cart') toggle('#cart-drawer'); if (action === 'menu') toggle('#mobile-menu');
+  if (action === 'runway-next') shiftRunway(actionElement.closest('.runway-stage'), 1);
+  if (action === 'runway-prev') shiftRunway(actionElement.closest('.runway-stage'), -1);
   if (action === 'cart-remove') { removeFromCart(id); refreshCartInteraction(); notify('Removed from your bag.'); }
   if (action === 'cart-increase') { const line = getState().cart.find((item) => item.id === id); updateCart(id, line.quantity + 1); refreshCartInteraction(); }
   if (action === 'cart-decrease') { const line = getState().cart.find((item) => item.id === id); updateCart(id, line.quantity - 1); refreshCartInteraction(); }
